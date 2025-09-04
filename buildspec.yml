@@ -1,0 +1,27 @@
+version: 0.2
+
+env:
+  variables:
+    AWS_REGION: "ap-northeast-1"         # 可按需修改区域
+    S3_BUCKET: "your-bucket-name"        # 👉 在 CodeBuild 的环境变量里覆盖
+    CF_DIST_ID: "E123ABC456XYZ"          # 👉 在 CodeBuild 的环境变量里覆盖
+phases:
+  install:
+    commands:
+      - echo "Install phase"
+      - aws --version
+  build:
+    commands:
+      - echo "Build phase"
+      # 如需前端构建（npm run build）可在这里执行，并把 base-directory 指向 dist
+  post_build:
+    commands:
+      - echo "Deploy to S3"
+      - aws s3 sync src s3://$S3_BUCKET --delete --exclude "*.html" --cache-control "public,max-age=31536000,immutable"
+      - aws s3 sync src s3://$S3_BUCKET --delete --exclude "*" --include "*.html" --cache-control "public,max-age=0,no-cache,no-store,must-revalidate"
+      - echo "Create CloudFront invalidation"
+      - aws cloudfront create-invalidation --distribution-id $CF_DIST_ID --paths "/*"
+artifacts:
+  files:
+    - '**/*'
+  base-directory: src
